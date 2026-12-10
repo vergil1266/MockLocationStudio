@@ -241,6 +241,11 @@ jobs:
     needs: build-release
     timeout-minutes: 45
     steps:
+      - name: Checkout
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
       - name: Download release bundle
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -263,23 +268,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none
-          script: |
-            set -euo pipefail
-            apk="$(find release -type f -name 'MockLocationStudio-*.apk' | head -n 1)"
-            if [ -z "${apk}" ]; then
-              echo "::error::No versioned release APK found in the downloaded artifact."
-              find release -maxdepth 3 -type f -print || true
-              exit 1
-            fi
-            echo "Installing ${apk}"
-            adb install -r "${apk}"
-            adb shell pm list packages | grep -Fq 'de.mocklocationstudio.app'
-            adb shell am start -W -n de.mocklocationstudio.app/.MainActivity
-            sleep 3
-            adb shell dumpsys activity activities | grep -Fq 'de.mocklocationstudio.app/.MainActivity'
-            expected_version="$(basename "${apk}" | sed -E 's/^MockLocationStudio-v(.*)\.apk$/\1/')"
-            adb shell dumpsys package de.mocklocationstudio.app | grep -Fq "versionName=${expected_version}"
-            echo "Signed APK ${apk} installed and launched successfully." >> "$GITHUB_STEP_SUMMARY"
+          script: bash scripts/verify-installed-apk.sh
 
   publish:
     name: Publish GitHub Release
