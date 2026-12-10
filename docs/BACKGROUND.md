@@ -15,6 +15,9 @@ oder Sicherheitsmechanismen zu umgehen.
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 <uses-permission android:name="android.permission.WAKE_LOCK" />
+<uses-permission
+    android:name="android.permission.ACCESS_MOCK_LOCATION"
+    tools:ignore="ProtectedPermissions" />
 
 <service
     android:name=".simulation.LocationSimulationService"
@@ -22,6 +25,12 @@ oder Sicherheitsmechanismen zu umgehen.
     android:foregroundServiceType="location"
     android:stopWithTask="false" />
 ```
+
+`ACCESS_MOCK_LOCATION` ist eine Signatur-Berechtigung und wird normalen Apps nicht
+erteilt. Sie wird ausschließlich deklariert, weil der Android-Systemdialog
+„Mock-Location-App auswählen“ nur Apps anzeigt, die diese Berechtigung im Manifest
+anfragen. Der tatsächliche Zugriff auf den Test-Provider wird weiterhin allein durch die
+Benutzerauswahl im geschützten App-Op `android:mock_location` freigegeben.
 
 Der Service wird ausschließlich gestartet durch:
 
@@ -47,7 +56,6 @@ erhalten danach wieder die reguläre Standortquelle. Bei einem Prozess-Tod entfe
 den Test-Provider mit dem Prozess.
 
 ## 2. Benachrichtigung und Steuerung
-
 Die Benachrichtigung ist dauerhaft (`setOngoing(true)`), hat niedrige Wichtigkeit, keinen Ton
 und keine Vibration. Sie zeigt Route, Tempo und Fortschritt. Die Aktionen sind:
 

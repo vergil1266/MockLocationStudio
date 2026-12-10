@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- The system "Select mock location app" picker only lists apps that
+         request this signature permission. It is not granted to normal apps;
+         the actual access is controlled by the user-selected app-op. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_MOCK_LOCATION"
+        tools:ignore="MockLocation,ProtectedPermissions" />
+
     <!-- Mock locations are produced with the platform LocationManager. No Google
          Play Services or network connection is required. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
