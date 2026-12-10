@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen an MockLocationStudio. Das Format orientiert sich
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
+### Behoben
+
+- MockLocationStudio erscheint jetzt im Systemdialog **Entwickleroptionen →
+  Mock-Location-App auswählen**. Die App deklariert dafür die von Android
+  gefilterte `ACCESS_MOCK_LOCATION`-Berechtigung; der eigentliche Zugriff bleibt
+  weiterhin ausschließlich über die Benutzerauswahl im App-Op geschützt.
+
 ## [1.0.0] - 2026-12-10
 
 ### Hinzugefügt
