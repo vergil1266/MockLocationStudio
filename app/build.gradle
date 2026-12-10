@@ -1,0 +1,125 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+def versionNameOverride = project.findProperty('versionName') ?: '1.0.0'
+def versionCodeOverride = (project.findProperty('versionCode') ?: '1').toString().toInteger()
+
+// Release signing is configured exclusively from environment variables or a
+// local, git-ignored keystore.properties file. Keys are never stored in the repo.
+def releaseStorePath = System.getenv('MOCKLOCATION_KEYSTORE_PATH')
+def releaseStorePassword = System.getenv('MOCKLOCATION_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('MOCKLOCATION_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('MOCKLOCATION_KEY_PASSWORD')
+def localSigningProperties = rootProject.file('keystore.properties')
+if (localSigningProperties.exists()) {
+    def props = new Properties()
+    localSigningProperties.withInputStream { props.load(it) }
+    releaseStorePath = releaseStorePath ?: props.getProperty('storeFile')
+    releaseStorePassword = releaseStorePassword ?: props.getProperty('storePassword')
+    releaseKeyAlias = releaseKeyAlias ?: props.getProperty('keyAlias')
+    releaseKeyPassword = releaseKeyPassword ?: props.getProperty('keyPassword')
+}
+def hasReleaseSigning = releaseStorePath != null &&
+        releaseStorePassword != null &&
+        releaseKeyAlias != null &&
+        releaseKeyPassword != null &&
+        rootProject.file(releaseStorePath).exists()
+
+android {
+    namespace 'de.mocklocationstudio.app'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'de.mocklocationstudio.app'
+        minSdk 26
+        targetSdk 35
+        versionCode versionCodeOverride
+        versionName versionNameOverride
+        vectorDrawables.useSupportLibrary true
+        resourceConfigurations += ['de', 'en']
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile rootProject.file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+        freeCompilerArgs += ['-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi']
+    }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+    packaging {
+        resources.excludes += ['/META-INF/{AL2.0,LGPL2.1}', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
+    }
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+
+    implementation platform('androidx.compose:compose-bom:2024.10.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0'
+
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+    androidTestImplementation platform('androidx.compose:compose-bom:2024.10.01')
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+}

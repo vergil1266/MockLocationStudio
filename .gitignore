@@ -1,0 +1,37 @@
+# Gradle
+.gradle/
+build/
+*/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.hprof
+
+# Signing material must never be committed.
+*.jks
+*.keystore
+.signing/
+keystore.properties
+release.properties
+
+# Local output
+dist/*.apk
+dist/*.aab
+dist/*.zip
+*.apk
+*.aab
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+release/
+docs/*.xml
+.kotlin/
+*.log
+

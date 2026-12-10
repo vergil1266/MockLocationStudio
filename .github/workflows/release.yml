@@ -1,0 +1,365 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false"
+
+jobs:
+  validate:
+    name: Validate tag, changelog and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - name: Validate tag format and derive version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '${tag}' is not a semantic version in the form v1.2.3."
+            exit 1
+          fi
+          version="${tag#v}"
+          IFS='.' read -r major minor patch <<< "${version}"
+          version_code=$((10#${major} * 10000 + 10#${minor} * 100 + 10#${patch}))
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${version_code}" >> "$GITHUB_OUTPUT"
+          echo "Release version ${version} (versionCode ${version_code})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Verify Gradle wrapper jar
+        run: echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - name: Validate changelog entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          version='${{ steps.version.outputs.version }}'
+          if ! grep -Eq "^## \[v?${version}\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [${version}]' section."
+            exit 1
+          fi
+
+      - name: Validate README points at the latest release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! grep -Fq 'releases/latest/download/MockLocationStudio.apk' README.md; then
+            echo "::error::README.md must contain the stable /releases/latest/download/MockLocationStudio.apk link."
+            exit 1
+          fi
+
+      - name: Run release unit tests and lint
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: >-
+          ./gradlew :app:testReleaseUnitTest :app:lintRelease
+          -PversionName="$VERSION" -PversionCode="$VERSION_CODE"
+          --stacktrace --console=plain
+
+      - name: Upload validation reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-validation-reports
+          path: |
+            app/build/reports/tests/testReleaseUnitTest/**
+            app/build/reports/lint-results-release.*
+          if-no-files-found: warn
+          retention-days: 7
+
+  build-release:
+    name: Build and verify signed APK
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Verify Gradle wrapper jar
+        run: echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - name: Check signing secrets are configured
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOCKLOCATION_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOCKLOCATION_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOCKLOCATION_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOCKLOCATION_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required secret ${name} is not configured."
+              missing=1
+            fi
+          done
+          if [ "${missing}" -ne 0 ]; then
+            echo "::error::Release builds require all four signing secrets; refusing to publish an unsigned or debug-signed APK."
+            exit 1
+          fi
+
+      - name: Decode release keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOCKLOCATION_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keystore="${RUNNER_TEMP}/release.keystore"
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${keystore}"
+          test -s "${keystore}"
+
+      - name: Build signed release APK
+        env:
+          MOCKLOCATION_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          MOCKLOCATION_KEYSTORE_PASSWORD: ${{ secrets.MOCKLOCATION_KEYSTORE_PASSWORD }}
+          MOCKLOCATION_KEY_ALIAS: ${{ secrets.MOCKLOCATION_KEY_ALIAS }}
+          MOCKLOCATION_KEY_PASSWORD: ${{ secrets.MOCKLOCATION_KEY_PASSWORD }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          VERSION_CODE: ${{ needs.validate.outputs.version_code }}
+        run: >-
+          ./gradlew :app:assembleRelease
+          -PversionName="$VERSION" -PversionCode="$VERSION_CODE"
+          --stacktrace --console=plain
+
+      - name: Verify signature and manifest metadata
+        shell: bash
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          VERSION_CODE: ${{ needs.validate.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/app-release.apk"
+          test -f "${apk}" || { echo "::error::Release APK was not created."; exit 1; }
+          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [ -z "${build_tools}" ]; then
+            echo "::error::No Android build-tools installation found."
+            exit 1
+          fi
+
+          "${build_tools}/apksigner" verify --verbose --print-certs "${apk}" \
+            | tee "${RUNNER_TEMP}/apksigner.txt"
+          if grep -qi 'CN=Android Debug' "${RUNNER_TEMP}/apksigner.txt"; then
+            echo "::error::APK is signed with the Android debug certificate."
+            exit 1
+          fi
+          grep -Eq 'Verified using v[234] scheme.* true' "${RUNNER_TEMP}/apksigner.txt" \
+            || { echo "::error::No modern APK signature scheme verified."; exit 1; }
+
+          "${build_tools}/aapt2" dump badging "${apk}" > "${RUNNER_TEMP}/badging.txt"
+          grep -Fq "package: name='de.mocklocationstudio.app' versionCode='${VERSION_CODE}' versionName='${VERSION}'" \
+            "${RUNNER_TEMP}/badging.txt" \
+            || { echo "::error::APK package/version metadata does not match the tag."; exit 1; }
+          grep -Fq "minSdkVersion:'26'" "${RUNNER_TEMP}/badging.txt"
+          grep -Fq "targetSdkVersion:'35'" "${RUNNER_TEMP}/badging.txt"
+          if "${build_tools}/aapt2" dump permissions "${apk}" | grep -Fq 'android.permission.INTERNET'; then
+            echo "::error::Release APK unexpectedly requests INTERNET permission."
+            exit 1
+          fi
+
+          echo "APK signature and manifest verified." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Assemble release files and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          apk="app/build/outputs/apk/release/app-release.apk"
+          mkdir -p release
+          cp "${apk}" "release/MockLocationStudio-${tag}.apk"
+          cp "${apk}" "release/MockLocationStudio.apk"
+          cp CHANGELOG.md release/CHANGELOG.md
+          (cd release && sha256sum "MockLocationStudio-${tag}.apk" "MockLocationStudio.apk" > SHA256SUMS.txt)
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          ls -lh release
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-bundle
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove decoded keystore
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/release.keystore"
+
+  install-test:
+    name: Verify APK installs on Android 15
+    runs-on: ubuntu-latest
+    needs: build-release
+    timeout-minutes: 45
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-bundle
+          path: release
+
+      - name: Enable KVM access for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install APK on a clean Android 15 emulator
+        uses: ReactiveCircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b # v2.35.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none
+          script: |
+            set -euo pipefail
+            tag="${GITHUB_REF_NAME}"
+            apk="release/MockLocationStudio-${tag}.apk"
+            test -f "${apk}"
+            adb install -r "${apk}"
+            adb shell pm list packages | grep -Fq 'de.mocklocationstudio.app'
+            adb shell am start -W -n de.mocklocationstudio.app/.MainActivity
+            sleep 3
+            adb shell dumpsys activity activities | grep -Fq 'de.mocklocationstudio.app/.MainActivity'
+            expected_version="${GITHUB_REF_NAME#v}"
+            adb shell dumpsys package de.mocklocationstudio.app | grep -Fq "versionName=${expected_version}"
+            echo "Signed APK installed and launched successfully." >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: install-test
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - name: Download release bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-bundle
+          path: release
+
+      - name: Verify release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          test -f "release/MockLocationStudio-${tag}.apk"
+          test -f "release/MockLocationStudio.apk"
+          test -f "release/SHA256SUMS.txt"
+          test -f "release/CHANGELOG.md"
+          (cd release && sha256sum -c SHA256SUMS.txt)
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          bash scripts/extract-changelog.sh "${tag}" > "${RUNNER_TEMP}/changelog-section.md"
+          test -s "${RUNNER_TEMP}/changelog-section.md"
+          cat > "${RUNNER_TEMP}/release-notes.md" <<EOF
+          $(cat "${RUNNER_TEMP}/changelog-section.md")
+
+          ## Downloads
+
+          - \`MockLocationStudio-${tag}.apk\` — signed, installable APK
+          - \`MockLocationStudio.apk\` — stable download alias for the latest release
+          - \`SHA256SUMS.txt\` — SHA-256 checksums
+          - \`CHANGELOG.md\` — complete changelog
+
+          **SHA-256 check:** \`sha256sum -c SHA256SUMS.txt\`
+
+          > This release was automatically built, tested, signature-verified and installed on an Android 15 emulator before publication.
+          EOF
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          gh release create "${tag}" \
+            --verify-tag \
+            --latest \
+            --title "MockLocationStudio ${tag}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            "release/MockLocationStudio-${tag}.apk" \
+            "release/MockLocationStudio.apk" \
+            "release/SHA256SUMS.txt" \
+            "release/CHANGELOG.md"
+
+      - name: Verify published assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          gh release view "${tag}" --json assets --jq '.assets[].name' | sort > "${RUNNER_TEMP}/assets.txt"
+          for asset in \
+            "MockLocationStudio-${tag}.apk" \
+            "MockLocationStudio.apk" \
+            "SHA256SUMS.txt" \
+            "CHANGELOG.md"; do
+            grep -Fxq "${asset}" "${RUNNER_TEMP}/assets.txt" \
+              || { echo "::error::Release asset ${asset} is missing."; exit 1; }
+          done
+          echo "Published: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${tag}" >> "$GITHUB_STEP_SUMMARY"

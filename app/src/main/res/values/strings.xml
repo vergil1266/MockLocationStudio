@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MockLocationStudio</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">Standort-Simulation</string>
+    <string name="notification_channel_description">Dauerhafte Benachrichtigung während einer aktiven Mock-Location-Simulation.</string>
+    <string name="notification_title_running">Standort-Simulation aktiv</string>
+    <string name="notification_title_paused">Standort-Simulation pausiert</string>
+    <string name="notification_title_starting">Standort-Simulation wird gestartet</string>
+    <string name="notification_title_error">Standort-Simulation gestoppt</string>
+    <string name="notification_text_running">%1$s · %2$.0f km/h · %3$s</string>
+    <string name="notification_text_paused">Pausiert bei %1$s · %2$s</string>
+    <string name="notification_text_starting">Mock-Location-Provider wird vorbereitet …</string>
+    <string name="notification_text_error">%1$s</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Fortsetzen</string>
+    <string name="notification_action_stop">Stopp</string>
+
+    <!-- Main activity -->
+    <string name="screen_title">MockLocationStudio</string>
+    <string name="screen_subtitle">Kontrollierte Mock-Location für Tests – lokal, ohne Cloud.</string>
+    <string name="status_idle">Bereit</string>
+    <string name="status_running">Simulation läuft</string>
+    <string name="status_paused">Pausiert</string>
+    <string name="status_error">Fehler</string>
+    <string name="status_interrupted">Nach Unterbrechung wiederhergestellt</string>
+    <string name="status_ready_hint">Wähle Route und Tempo, dann starte die Simulation ausdrücklich.</string>
+    <string name="status_running_hint">Der Foreground Service versorgt die Location-Provider mit Testpositionen.</string>
+    <string name="status_paused_hint">Es werden keine neuen Positionen gesendet. Fortsetzen ist jederzeit möglich.</string>
+    <string name="status_error_hint">Die Simulation wurde sicher beendet. Prüfe die Hinweise unten.</string>
+    <string name="status_coordinates">%1$.6f, %2$.6f</string>
+    <string name="status_distance">%1$.0f m von %2$.0f m</string>
+    <string name="status_position_label">Position</string>
+    <string name="status_progress_label">Fortschritt</string>
+
+    <string name="section_route">Route und Tempo</string>
+    <string name="route_label">Route</string>
+    <string name="route_custom">Eigene Koordinate …</string>
+    <string name="route_custom_title">Eigene Startkoordinate</string>
+    <string name="route_custom_help">Die Simulation läuft eine kleine Runde um diesen Punkt. Breitengrad −90 bis 90, Längengrad −180 bis 180.</string>
+    <string name="route_custom_latitude">Breitengrad</string>
+    <string name="route_custom_longitude">Längengrad</string>
+    <string name="route_custom_error">Bitte gültige Koordinaten eingeben.</string>
+    <string name="route_custom_range_error">Breitengrad −90…90, Längengrad −180…180.</string>
+    <string name="speed_label">Tempo: %1$.0f km/h</string>
+    <string name="interval_note">Positionen werden jede Sekunde aktualisiert.</string>
+    <string name="button_start">Simulation starten</string>
+    <string name="button_resume">Fortsetzen</string>
+    <string name="button_pause">Pausieren</string>
+    <string name="button_stop">Beenden</string>
+    <string name="button_save">Übernehmen</string>
+    <string name="button_cancel">Abbrechen</string>
+
+    <string name="section_setup">Einrichtung auf diesem Gerät</string>
+    <string name="setup_mock_title">App als Mock-Location-App</string>
+    <string name="setup_mock_ok">Ausgewählt – Mock-Location ist freigegeben.</string>
+    <string name="setup_mock_missing">Nicht ausgewählt. Entwickleroptionen → „Mock-Location-App auswählen“ → MockLocationStudio.</string>
+    <string name="setup_notification_title">Benachrichtigungen</string>
+    <string name="setup_notification_ok">Erlaubt – die dauerhafte Service-Benachrichtigung ist sichtbar.</string>
+    <string name="setup_notification_missing">Nicht erlaubt. Ohne Benachrichtigung ist der Hintergrundbetrieb nicht transparent.</string>
+    <string name="setup_location_title">Genauer Standort</string>
+    <string name="setup_location_ok">Erlaubt – Voraussetzung für den Foreground Service.</string>
+    <string name="setup_location_missing">Nicht erlaubt. Wird für den Standort-Foreground-Service benötigt.</string>
+    <string name="setup_battery_title">Akku-Optimierung</string>
+    <string name="setup_battery_ok">MockLocationStudio ist von der Akku-Optimierung ausgenommen.</string>
+    <string name="setup_battery_missing">Eingeschränkt. Für längere Simulationen auf dem Galaxy A35 die App aus der Akku-Optimierung nehmen.</string>
+    <string name="setup_open_developer">Entwickleroptionen öffnen</string>
+    <string name="setup_open_app_settings">App-Details öffnen</string>
+    <string name="setup_refresh_description">Einrichtung erneut prüfen</string>
+
+    <string name="samsung_title">Samsung Galaxy A35 – Hintergrundbetrieb</string>
+    <string name="samsung_text">Samsung kann Apps im Hintergrund zusätzlich einschränken. Die Simulation läuft nur, solange der Standort-Foreground-Service aktiv ist. Nimm die App in „Akku → Hintergrundnutzungslimits“ von „In Standby versetzen“ aus und deaktiviere „App im Ruhezustand“. Das ist eine Empfehlung, keine Umgehung der Systemgrenzen.</string>
+    <string name="samsung_open_battery">Samsung-Akkuverwaltung öffnen</string>
+    <string name="samsung_open_details">App-Akkuverwaltung öffnen</string>
+
+    <string name="dialog_mock_title">Mock-Location erlauben</string>
+    <string name="dialog_mock_text">Android erlaubt Mock-Location nur, wenn MockLocationStudio in den Entwickleroptionen als Mock-Location-App ausgewählt ist.\n\n1. Entwickleroptionen öffnen.\n2. „Mock-Location-App auswählen“ antippen.\n3. MockLocationStudio wählen.\n4. Hierher zurückkehren und „Status prüfen“ antippen.</string>
+    <string name="dialog_notification_title">Benachrichtigung erforderlich</string>
+    <string name="dialog_notification_text">Der Foreground Service zeigt eine dauerhafte Benachrichtigung. Bitte erlaube Benachrichtigungen, damit der Betrieb sichtbar und steuerbar bleibt.</string>
+    <string name="dialog_location_title">Standortberechtigung erforderlich</string>
+    <string name="dialog_location_text">Für einen Foreground Service vom Typ „location“ verlangt Android 14/15 die Standortberechtigung. Die App zeichnet keinen echten Standort auf; sie setzt ausschließlich Testpositionen.</string>
+    <string name="dialog_grant">Berechtigen</string>
+    <string name="dialog_close">Schließen</string>
+
+    <string name="notification_settings">Benachrichtigungseinstellungen öffnen</string>
+    <string name="battery_exemption_request">Akku-Ausnahme anfragen</string>
+    <string name="section_actions">Steuerung</string>
+    <string name="app_privacy_title">Kein Netzwerk, keine Cloud</string>
+    <string name="security_note">Diese App simuliert Standortdaten ausschließlich lokal. Sie sendet keine Standortdaten an das Internet, besitzt keine Netzwerkberechtigung und startet niemals ohne deine Aktion.</string>
+    <string name="version_label">Version %1$s</string>
+    <string name="service_start_failed">Der Foreground Service konnte nicht gestartet werden.</string>
+    <string name="service_error_generic">Unbekannter Fehler bei der Standort-Simulation.</string>
+    <string name="service_error_security">Android hat den Zugriff auf den Standort-Test-Provider verweigert.</string>
+    <string name="service_error_location_permission">Die Standortberechtigung fehlt; der Foreground Service darf nicht starten.</string>
+</resources>
