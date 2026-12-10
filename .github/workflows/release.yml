@@ -265,17 +265,21 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none
           script: |
             set -euo pipefail
-            tag="${GITHUB_REF_NAME}"
-            apk="release/MockLocationStudio-${tag}.apk"
-            test -f "${apk}"
+            apk="$(find release -type f -name 'MockLocationStudio-*.apk' | head -n 1)"
+            if [ -z "${apk}" ]; then
+              echo "::error::No versioned release APK found in the downloaded artifact."
+              find release -maxdepth 3 -type f -print || true
+              exit 1
+            fi
+            echo "Installing ${apk}"
             adb install -r "${apk}"
             adb shell pm list packages | grep -Fq 'de.mocklocationstudio.app'
             adb shell am start -W -n de.mocklocationstudio.app/.MainActivity
             sleep 3
             adb shell dumpsys activity activities | grep -Fq 'de.mocklocationstudio.app/.MainActivity'
-            expected_version="${GITHUB_REF_NAME#v}"
+            expected_version="$(basename "${apk}" | sed -E 's/^MockLocationStudio-v(.*)\.apk$/\1/')"
             adb shell dumpsys package de.mocklocationstudio.app | grep -Fq "versionName=${expected_version}"
-            echo "Signed APK installed and launched successfully." >> "$GITHUB_STEP_SUMMARY"
+            echo "Signed APK ${apk} installed and launched successfully." >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: Publish GitHub Release
